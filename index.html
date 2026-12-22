@@ -122,5 +122,44 @@ if(!Array.isArray(d)||!d.every(ok))throw 0;pending=d;load.textContent='Confirm r
 msg.textContent=`This will replace your current goals with ${d.length} goals from the backup.`}catch(e){msg.textContent='That file is not a goals backup. Choose a goals-backup file.'}};
 box.append(save,load,file);$('list').after(box,msg)})();
 </script>
+<script>
+(()=>{const U={h:'day',m:'week',b:'month',t:'year'};
+const key=(p,n)=>{const d=new Date();if(p==='h')d.setDate(d.getDate()-n);else if(p==='m')d.setDate(d.getDate()-(d.getDay()+6)%7-7*n);else if(p==='b'){d.setDate(1);d.setMonth(d.getMonth()-n);return d.getFullYear()+'-'+d.getMonth()}else return''+(d.getFullYear()-n);return day(d)};
+const chart=el('article');$('list').before(chart);
+const base=render;
+render=()=>{base();
+goals.forEach(g=>{if(!U[g.p])return;const now=key(g.p,0),last=key(g.p,1);
+if(g.q!==g.p){g.q=g.p;g.s=0;g.l='';g.h={}}
+if(g.c>=g.t){if(g.l!==now){g.s=g.l===last?g.s+1:1;g.l=now}}else if(g.l===now){g.s--;g.l=g.s>0?last:''}
+g.h=g.h||{};delete g.h[now];g.h[now]=Math.round(pct(g));Object.keys(g.h).slice(0,-12).forEach(k=>delete g.h[k])});
+store();
+const a=goals.filter(g=>g.p===tab),cards=$('list').querySelectorAll('article');
+a.forEach((g,i)=>{if(!U[g.p])return;const n=g.l===key(g.p,0)||g.l===key(g.p,1)?g.s:0;
+const e=el('small',n?`🔥 ${n} ${U[g.p]}${n>1?'s':''} streak`:'No streak yet');e.style.display='block';cards[i].querySelector('small').after(e)});
+chart.textContent='';chart.hidden=!U[tab]||!a.length;if(chart.hidden)return;
+chart.append(el('h2',`Last 7 ${U[tab]}s`));const row=el('div');row.style.cssText='display:flex;gap:6px;align-items:flex-end;margin-top:.6rem';
+for(let n=6;n>=0;n--){const k=key(tab,n),v=Math.round(a.reduce((s,g)=>s+(g.h[k]||0),0)/a.length),col=el('div'),box=el('div'),bar=el('div');
+col.style.cssText='flex:1;text-align:center;font-size:.7rem';box.style.cssText='height:70px;display:flex;align-items:flex-end;background:var(--line);border-radius:6px;overflow:hidden';
+bar.style.cssText=`width:100%;background:var(--c);height:${v}%`;box.append(bar);
+const d=k.split('-');col.append(el('small',v+'%'),box,el('small',tab==='b'?+d[1]+1+'/'+d[0].slice(2):tab==='t'?k:d[2]+'/'+d[1]));row.append(col)}
+chart.append(row)};
+
+const M={Stamina:[30,30,10,'Shuttle run'],Speed:[10,50,8,'Full-court sprint'],Strength:[40,20,8,'Squats and push-ups']};
+const dlg=el('dialog'),info=el('p'),clock=el('h1'),picks=el('div',null,'row');clock.style.cssText='text-align:center;font-size:4rem';info.style.textAlign='center';
+let timer,ac;
+const stop=()=>{clearInterval(timer);clock.textContent='0';info.textContent='Warm up first, then pick a drill.'};
+const beep=()=>{try{const o=ac.createOscillator();o.connect(ac.destination);o.frequency.value=880;o.start();o.stop(ac.currentTime+.25)}catch(e){}if(navigator.vibrate)navigator.vibrate(300)};
+const start=name=>{stop();const[w,r,sets,what]=M[name];try{ac=ac||new AudioContext();ac.resume()}catch(e){}
+const plan=[['Get ready',5]];for(let i=1;i<=sets;i++){plan.push([`${what}, set ${i}/${sets}`,w]);if(i<sets)plan.push(['Rest',r])}
+let i=0,end=Date.now()+5000;info.textContent=plan[0][0];clock.textContent=5;
+timer=setInterval(()=>{if(Date.now()>=end){beep();i++;if(i>=plan.length){stop();info.textContent='Done. Great work!';return}end+=plan[i][1]*1000;info.textContent=plan[i][0]}
+clock.textContent=Math.max(0,Math.ceil((end-Date.now())/1000))},200)};
+for(const n in M)picks.append(btn(`${n} ${M[n][0]}/${M[n][1]}s`,()=>start(n),'solid'));
+const extra=el('div',null,'row');extra.style.marginTop='1rem';
+extra.append(btn('Add basketball goals',()=>{[['Stamina session',2],['Speed session',2],['Strength session',2]].forEach(([n,t],i)=>{if(!goals.some(g=>g.n===n))goals.push({id:Date.now()+i,p:'m',n,t,u:'sessions',c:0,d:'',k:stamp('m')})});tab='m';location.hash=P.m[3];stop();dlg.close();store();render()}),btn('Stop',stop),btn('Close',()=>{stop();dlg.close()}));
+dlg.append(el('h2','Basketball training'),info,clock,picks,extra);dlg.addEventListener('close',()=>clearInterval(timer));document.body.append(dlg);
+const open_=btn('🏀 Basketball training',()=>{stop();dlg.showModal()});open_.style.cssText='display:block;width:100%;margin-bottom:.75rem';chart.before(open_);
+render()})();
+</script>
 </body>
 </html>
