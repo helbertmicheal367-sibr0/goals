@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Goal Tracker</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#4b3fc4">
+<meta name="apple-mobile-web-app-title" content="Goals">
+<meta name="claude:search" content="A goal tracker for daily, weekly, monthly, yearly and life goals. Log progress, set deadlines and see completion for each level in a colorful layout.">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f3f4fb;--card:#fff;--ink:#1b1d3a;--mute:#5b5f80;--line:#dfe1ee}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#101124;--card:#1b1d36;--ink:#f0f1fc;--mute:#abaecb;--line:#33365a}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#101124;--card:#1b1d36;--ink:#f0f1fc;--mute:#abaecb;--line:#33365a}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.45 'Bricolage Grotesque',system-ui,sans-serif}
+main{max-width:36rem;margin:auto;padding:1rem 1rem 6rem}
+button,input,select{font:inherit;color:inherit;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:.55rem .85rem;min-width:0}
+button{cursor:pointer}:focus-visible{outline:3px solid var(--c,#6c5ce7);outline-offset:2px}
+header{background:var(--c);color:#fff;border-radius:28px;padding:1.4rem;display:flex;align-items:center;justify-content:space-between;gap:1rem}
+h1{margin:0;font-size:2.2rem;font-weight:800;line-height:1.05}header p{margin:.4rem 0 0}
+.ring{flex:none;width:96px;height:96px;border-radius:50%;background:conic-gradient(#fff calc(var(--p)*1%),#ffffff40 0);display:grid;place-items:center}
+.ring b{width:74px;height:74px;border-radius:50%;background:var(--c);display:grid;place-items:center;font-size:1.35rem;font-weight:800}
+nav{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:.75rem 0 1.25rem}
+nav button{padding:.5rem 0;font-size:.82rem;display:flex;flex-direction:column;align-items:center;gap:6px}
+nav i{display:block;width:70%;height:5px;border-radius:5px;background:linear-gradient(90deg,var(--c) calc(var(--p)*1%),var(--line) 0)}
+nav [aria-current]{border:2px solid var(--c);font-weight:800}
+article{background:var(--card);border-radius:20px;padding:1rem;margin-bottom:.75rem;border:1px solid var(--line)}
+article.ok{border:2px solid var(--c)}
+h2{margin:0;font-size:1.15rem;overflow-wrap:anywhere}small{color:var(--mute)}
+.bar{height:10px;background:var(--line);border-radius:9px;margin:.6rem 0 .8rem;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--c)}
+.row{display:flex;gap:.5rem;flex-wrap:wrap}
+.solid{background:var(--c,#4b3fc4);border-color:transparent;color:#fff;font-weight:800}
+#add{position:fixed;left:50%;transform:translateX(-50%);bottom:0;margin-bottom:calc(1rem + env(safe-area-inset-bottom,0px));padding:.85rem 1.6rem;border-radius:99px;white-space:nowrap}
+dialog{border:0;border-radius:24px;padding:1.25rem;width:min(92vw,26rem);background:var(--card);color:var(--ink)}
+dialog::backdrop{background:#0b0c1ab3}
+label{display:block;margin-top:.7rem;font-size:.9rem}input,select{width:100%}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+.empty{text-align:center;color:var(--mute);padding:2rem 1rem}
+</style>
+</head>
+<body>
+<main id="app">
+<header><div><h1 id="title"></h1><p id="sum" aria-live="polite"></p></div><div class="ring" id="ring"><b id="pct"></b></div></header>
+<nav id="nav" aria-label="Goal levels"></nav>
+<div id="list"></div>
+<button id="add" class="solid">Add goal</button>
+<dialog id="dlg"><form id="f">
+<h2 id="ft"></h2>
+<label>Goal name<input id="n" required maxlength="80"></label>
+<label>Level<select id="p"></select></label>
+<div class="two"><label>Target amount<input id="t" type="number" min="1" required></label><label>Unit<input id="u" maxlength="20" placeholder="times"></label></div>
+<label>Deadline (optional)<input id="d" type="date"></label>
+<div class="row" style="margin-top:1rem"><button class="solid">Save</button><button type="button" id="cancel">Cancel</button></div>
+</form></dialog>
+</main>
+<script>
+const $=id=>document.getElementById(id),KEY='goals-v1';
+const P={h:['Daily','Today','#c2410c','daily'],m:['Weekly','This week','#0f766e','weekly'],b:['Monthly','This month','#1d4ed8','monthly'],t:['Yearly','This year','#7e22ce','yearly'],s:['Life','Life goals','#be185d','life']};
+const day=d=>`${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`;
+function stamp(p){const d=new Date();if(p==='h')return day(d);if(p==='m'){d.setDate(d.getDate()-(d.getDay()+6)%7);return day(d)}if(p==='b')return d.getFullYear()+'-'+d.getMonth();if(p==='t')return''+d.getFullYear();return''}
+let goals=[['h','Stretch for 10 minutes',1,'times'],['m','Basketball practice',3,'sessions'],['b','Strength training',8,'sessions'],['t','Read books',12,'books'],['s','Visit dream countries',5,'countries']].map(([p,n,t,u],i)=>({id:i+1,p,n,t,u,c:0,d:''}));
+try{const s=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(s))goals=s}catch(e){}
+const TR={"Peregangan 10 menit": "Stretch for 10 minutes", "Latihan basket": "Basketball practice", "Latihan beban": "Strength training", "Membaca buku": "Read books", "Kunjungi negara impian": "Visit dream countries", "Stamina: lari interval": "Stamina: interval running", "Kecepatan: latihan sprint": "Speed: sprint drills", "Kekuatan: latihan beban": "Strength: weight training"},UN={"kali": "times", "sesi": "sessions", "buku": "books", "negara": "countries"};goals.forEach(g=>{g.n=TR[g.n]||g.n;g.u=UN[g.u]||g.u});
+let tab=Object.keys(P).find(k=>'#'+P[k][3]===location.hash)||'h',editing=null,sure=null;
+const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(goals))}catch(e){}};
+function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
+function btn(text,fn,cls){const b=el('button',text,cls);b.type='button';b.onclick=fn;return b}
+const pct=g=>Math.min(100,g.c/g.t*100);
+const avg=k=>{const a=goals.filter(g=>g.p===k);return a.length?Math.round(a.reduce((s,g)=>s+pct(g),0)/a.length):0};
+function left(d){if(!d)return'';const n=new Date();n.setHours(0,0,0,0);const x=Math.round((new Date(d+'T00:00')-n)/864e5);return x<0?`, ${-x} days overdue`:x?`, ${x} days left`:', due today'}
+function render(){
+ goals.forEach(g=>{g.p=g.p||'m';const k=stamp(g.p);if(g.k===undefined)g.k=k;else if(g.k!==k){g.k=k;g.c=0}});
+ const a=goals.filter(g=>g.p===tab),done=a.filter(g=>g.c>=g.t).length;
+ $('app').style.setProperty('--c',P[tab][2]);$('title').textContent=P[tab][1];
+ $('sum').textContent=a.length?`${done} of ${a.length} goals reached`:'No goals yet';
+ $('ring').style.setProperty('--p',avg(tab));$('pct').textContent=avg(tab)+'%';
+ $('nav').textContent='';
+ for(const k in P){const b=btn(P[k][0],()=>{tab=k;sure=null;location.hash=P[k][3];render()});b.style.setProperty('--c',P[k][2]);b.style.setProperty('--p',avg(k));b.append(el('i'));if(k===tab)b.setAttribute('aria-current','true');$('nav').append(b)}
+ $('list').textContent='';
+ if(!a.length)$('list').append(el('p','Add your first goal for this level.','empty'));
+ a.forEach(g=>{const c=el('article',null,g.c>=g.t?'ok':''),bar=el('div',null,'bar'),i=el('i'),row=el('div',null,'row');
+  i.style.width=pct(g)+'%';bar.append(i);
+  row.append(btn('+1',()=>{g.c++;store();render()},'solid'),btn('−1',()=>{g.c=Math.max(0,g.c-1);store();render()}),btn('Edit',()=>open(g)),
+  btn(sure===g.id?'Confirm delete?':'Delete',()=>{if(sure===g.id){goals=goals.filter(x=>x!==g);sure=null;store()}else sure=g.id;render()}));
+  c.append(el('h2',g.n),el('small',`${g.c} of ${g.t} ${g.u}${g.c>=g.t?', reached':left(g.d)}`),bar,row);$('list').append(c)});
+}
+function open(g){editing=g?g.id:null;$('f').reset();$('ft').textContent=g?'Edit goal':'Add goal';$('p').value=g?g.p:tab;if(g)for(const k of['n','t','u','d'])$(k).value=g[k];else $('t').value=1;$('dlg').showModal()}
+for(const k in P){const o=el('option',P[k][0]);o.value=k;$('p').append(o)}
+$('add').onclick=()=>open();$('cancel').onclick=()=>$('dlg').close();
+$('f').onsubmit=e=>{e.preventDefault();const n=$('n').value.trim(),t=Math.floor(+$('t').value);if(!n||t<1)return;
+ const data={n,t,p:$('p').value,u:$('u').value.trim()||'times',d:$('d').value},g=goals.find(x=>x.id===editing);
+ if(g){if(g.p!==data.p)g.k=stamp(data.p);Object.assign(g,data)}else goals.push({id:Date.now(),c:0,k:stamp(data.p),...data});
+ tab=data.p;location.hash=P[tab][3];$('dlg').close();store();render()};
+addEventListener('hashchange',()=>{const k=Object.keys(P).find(k=>'#'+P[k][3]===location.hash)||'h';if(k!==tab){tab=k;render()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){render();store()}});
+render();store();
+</script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
+</body>
+</html>
