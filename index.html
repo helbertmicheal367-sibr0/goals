@@ -101,5 +101,10 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden){render();
 render();store();
 </script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
+<script>
+(()=>{const p=$('p'),d=$('d'),cek=()=>{const life=p.value==='s';d.parentElement.style.display=life?'none':'';if(life)d.value=''};
+p.addEventListener('change',cek);
+new MutationObserver(cek).observe($('dlg'),{attributes:true,attributeFilter:['open']})})();
+</script>
 </body>
 </html>
