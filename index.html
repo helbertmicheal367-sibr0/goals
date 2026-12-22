@@ -106,5 +106,21 @@ render();store();
 p.addEventListener('change',cek);
 new MutationObserver(cek).observe($('dlg'),{attributes:true,attributeFilter:['open']})})();
 </script>
+<script>
+(()=>{const box=el('div',null,'row');box.style.cssText='justify-content:center;margin-top:1.5rem';
+const msg=el('p');msg.style.textAlign='center';msg.setAttribute('aria-live','polite');
+const file=el('input');file.type='file';file.hidden=true;
+let pending=null;
+const ok=g=>g&&typeof g.n==='string'&&P[g.p]&&Number.isFinite(g.t)&&g.t>0&&Number.isFinite(g.c);
+const save=btn('Backup data',()=>{const a=el('a'),url=URL.createObjectURL(new Blob([JSON.stringify(goals)],{type:'application/json'}));
+a.href=url;a.download='goals-backup-'+day(new Date())+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
+msg.textContent='Backup saved. Check your Download folder.'});
+const load=btn('Restore data',()=>{if(!pending){file.value='';file.click();return}
+goals=pending;pending=null;store();render();load.textContent='Restore data';msg.textContent='Data restored.'});
+file.onchange=async()=>{pending=null;load.textContent='Restore data';try{const d=JSON.parse(await file.files[0].text());
+if(!Array.isArray(d)||!d.every(ok))throw 0;pending=d;load.textContent='Confirm restore';
+msg.textContent=`This will replace your current goals with ${d.length} goals from the backup.`}catch(e){msg.textContent='That file is not a goals backup. Choose a goals-backup file.'}};
+box.append(save,load,file);$('list').after(box,msg)})();
+</script>
 </body>
 </html>
