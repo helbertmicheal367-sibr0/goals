@@ -171,5 +171,35 @@ let last=0;try{last=+localStorage.getItem('goals-backup-at')||0}catch(e){}
 note.hidden=Date.now()-last<7*864e5;
 document.addEventListener('click',e=>{if(e.target.textContent==='Backup data'){try{localStorage.setItem('goals-backup-at',Date.now())}catch(x){}note.hidden=true}})})();
 </script>
+<script>
+(()=>{const dlg=el('dialog'),info=el('p'),box=el('div');
+const due=g=>g.p==='h'||(g.p!=='s'&&g.d&&new Date(g.d+'T00:00')<=new Date()&&(g.c<g.t||g.was!==undefined));
+const draw=()=>{const a=goals.filter(due),n=a.filter(g=>g.c>=g.t).length;
+info.textContent=a.length?`${n} of ${a.length} done`:'Nothing for today. Add a Daily goal first.';box.textContent='';
+a.forEach(g=>{const ok=g.c>=g.t,b=btn(`${ok?'✅':'⬜'} ${g.n}${g.t>1?` (${g.c}/${g.t})`:''}`,()=>{if(g.c>=g.t){g.c=g.was!==undefined?g.was:g.t-1;delete g.was}else{g.was=g.c;g.c=g.t}store();render();draw()});
+b.style.cssText='display:block;width:100%;text-align:left;margin-bottom:.5rem;padding:.9rem';if(ok)b.style.opacity='.65';box.append(b)})};
+dlg.append(el('h2',"Today's checklist"),info,box,btn('Close',()=>dlg.close()));document.body.append(dlg);
+const o=btn("✅ Today's checklist",()=>{render();draw();dlg.showModal()},'solid');o.style.cssText='display:block;width:100%;margin-bottom:.75rem';$('nav').after(o)})();
+</script>
+<script>
+(()=>{const more=el('details'),sum=el('summary','☰ More: progress, basketball, backup');sum.style.cssText='padding:1rem;text-align:center;cursor:pointer';more.append(sum);
+const main=$('app'),chart=main.querySelector(':scope>article'),ball=[...main.querySelectorAll(':scope>button')].find(b=>b.textContent.startsWith('🏀'));
+const bk=[...document.querySelectorAll('button')].find(b=>b.textContent==='Backup data').parentElement,msg=bk.nextElementSibling;
+$('list').after(more);more.append(chart,ball,bk,msg);
+const undo=btn('↩ Undo',()=>{if(!prev)return;goals=JSON.parse(prev);prev=null;undo.hidden=true;skip=true;store();render()});
+undo.style.cssText='position:fixed;right:.75rem;bottom:calc(1rem + env(safe-area-inset-bottom,0px));z-index:20';undo.hidden=true;document.body.append(undo);
+const sig=()=>JSON.stringify(goals.map(g=>[g.id,g.n,g.t,g.c,g.p,g.u,g.d])),periods=()=>goals.map(g=>g.k).join();
+let prev=null,last=JSON.stringify(goals),ls=sig(),lk=periods(),skip=false,openId=null,timer;
+const base=render;
+render=()=>{base();
+const s=sig();if(s!==ls){if(!skip&&periods().length>=0&&!(periods()!==lk&&goals.length===JSON.parse(last).length)){prev=last;undo.hidden=false;clearTimeout(timer);timer=setTimeout(()=>undo.hidden=true,6000)}}
+skip=false;ls=s;lk=periods();last=JSON.stringify(goals);
+const cards=$('list').querySelectorAll('article');
+goals.filter(g=>g.p===tab).forEach((g,i)=>{const row=cards[i].querySelector('.row'),[plus,minus,edit,del]=row.children;
+for(const n of [10,5])if(g.t>=n*2)plus.after(btn('+'+n,()=>{g.c=Math.min(g.t,g.c+n);store();render()}));
+const open=openId===g.id;edit.hidden=del.hidden=!open;
+const dots=btn(open?'✕':'⋯',()=>{openId=open?null:g.id;sure=null;render()});dots.setAttribute('aria-label','Edit or delete');dots.style.marginLeft='auto';minus.after(dots)})};
+render()})();
+</script>
 </body>
 </html>
