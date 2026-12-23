@@ -161,5 +161,15 @@ dlg.append(el('h2','Basketball training'),info,clock,picks,extra);dlg.addEventLi
 const open_=btn('🏀 Basketball training',()=>{stop();dlg.showModal()});open_.style.cssText='display:block;width:100%;margin-bottom:.75rem';chart.before(open_);
 render()})();
 </script>
+<script>
+(()=>{const toast=el('div');toast.setAttribute('role','status');toast.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:6rem;background:var(--ink);color:var(--bg);padding:.7rem 1.1rem;border-radius:99px;white-space:nowrap;z-index:20';toast.hidden=true;document.body.append(toast);
+let t,done=new Map(goals.map(g=>[g.id,g.c>=g.t]));
+const base=render;
+render=()=>{base();goals.forEach(g=>{const now=g.c>=g.t;if(now&&done.get(g.id)===false){toast.textContent='🎉 Goal reached!';toast.hidden=false;clearTimeout(t);t=setTimeout(()=>toast.hidden=true,2500);if(navigator.vibrate)navigator.vibrate([80,60,80])}done.set(g.id,now)})};
+const note=el('p','Tip: back up your data once a week.');note.style.cssText='text-align:center;color:var(--mute)';$('list').after(note);
+let last=0;try{last=+localStorage.getItem('goals-backup-at')||0}catch(e){}
+note.hidden=Date.now()-last<7*864e5;
+document.addEventListener('click',e=>{if(e.target.textContent==='Backup data'){try{localStorage.setItem('goals-backup-at',Date.now())}catch(x){}note.hidden=true}})})();
+</script>
 </body>
 </html>
